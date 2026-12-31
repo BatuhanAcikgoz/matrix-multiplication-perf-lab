@@ -123,7 +123,7 @@
 The goal of this lab is to run a reproducible performance experiment on double-precision matrix multiplication using \texttt{lab05.cpp}~\cite{lab05}. We measure only the \texttt{matMul()} function, check numerical correctness on every run, keep system conditions stable, and separate raw measurements from explanations~\cite{lab05,hoefler}.
 
 \subsection{Research Questions and Pre-Measurement Hypotheses}
-Before any tests, we wrote four hypotheses in \texttt{analysis/hypotheses\_and\_protocol.md}:
+Before any tests, we wrote four hypotheses in \texttt{analysis/hypotheses\_and\_protocol.md}. Each hypothesis sets a target speedup and a rejection limit: passing the target supports the expected effect size, crossing the rejection limit contradicts it, and results in between show a positive but smaller gain than predicted:
 
 \begin{itemize}[leftmargin=1.5em, itemsep=2.5pt]
   \item \textbf{RQ1 / H1 (Compiler):} Compiling \texttt{i-j-k} with \texttt{-O3} (\texttt{V1}) will be $>2.5\times$ faster than \texttt{-O0} (\texttt{V0}) at $N=1024$, because \texttt{-O3} inlines vector access and keeps variables in registers~\cite{gccopt}. \emph{Rejected if:} $t_{\text{V1}} \ge t_{\text{V0}}$ or speedup $< 1.1\times$.
@@ -266,13 +266,13 @@ With $>9.4$\,GiB RAM free, we tested all five sizes up to $N=2048$ ($32N^2 = 128
 
 \begin{table}[H]
 \centering
-\caption{Task B Size Sweep for \texttt{V1} and \texttt{V3} (\texttt{-O3}; Primary Statistic: Median; Baseline at Each Size: \texttt{V1})}
+\caption{Task B Size Sweep for \texttt{V1} and \texttt{V3} (\texttt{-O3}; Median; Baseline: \texttt{V1}; $\text{Footprint} = 24N^2/2^{20}$\,MiB)}
 \label{tab:task_b}
 \scriptsize
 \setlength{\tabcolsep}{3.0pt}
 \begin{tabular}{lrrrrrrrrrr}
 \toprule
-\textbf{Var.} & \textbf{Size} & \textbf{$24N^2$ [MiB]} & $n$ & \textbf{Min [s]} & \textbf{Max [s]} & \textbf{Median [s]} & \textbf{Mean $\pm$ SD [s]} & \textbf{CV [\%]} & \textbf{$P$ [GFLOP/s]} & \textbf{V3/V1} \\
+\textbf{Var.} & \textbf{Size} & \textbf{A+B+C [MiB]} & $n$ & \textbf{Min [s]} & \textbf{Max [s]} & \textbf{Median [s]} & \textbf{Mean $\pm$ SD [s]} & \textbf{CV [\%]} & \textbf{$P$ [GFLOP/s]} & \textbf{V3/V1} \\
 \midrule
 \texttt{V1} & $128^3$  & 0.38  & 6 & 0.001336 & 0.001373 & 0.001346 & 0.001352 $\pm$ 0.000015 & 1.11  & 3.1161  & 1.00$\times$ \\
 \texttt{V3} & $128^3$  & 0.38  & 6 & 0.000339 & 0.000512 & 0.000343 & 0.000370 $\pm$ 0.000070 & 18.78 & 12.2283 & 3.92$\times$ \\
@@ -348,7 +348,7 @@ During all 126 trials, \texttt{MemAvailable} stayed between 9.47 and 10.05\,GiB 
 
 Our pre-declared rule excludes a trial from a secondary summary \emph{only} if both (1)~runtime $> \text{median} + 3\cdot\text{MAD}$ and $>10\%$ above median, and (2)~logs show $>10$\,MiB swap drop, $<512$\,MiB free RAM, or $>25\%$ non-benchmark CPU. No trial met both conditions (\textbf{0 exclusions}, 0.00\% change), so all 126 trials were kept without manufacturing an outlier.
 
-As a simple sensitivity check, Table~\ref{tab:sensitivity} drops the slowest run of \texttt{Task A / V1} (1.5614\,s, the least stable case) and recomputes the results. The median changes by only $-0.85\%$, while the mean changes by $-2.43\%$. This shows that our conclusions do not depend on a single slow run.
+As a secondary leave-one-out check, Table~\ref{tab:sensitivity} drops the slowest run of \texttt{Task A / V1} (1.5614\,s, the least stable case). This is only a sensitivity check, not an actual exclusion: all six runs remain in our main results because none met the exclusion rule. The median changes by $-0.85\%$ and the mean by $-2.43\%$, showing our conclusions do not depend on one slow run.
 
 \begin{table}[H]
 \centering
@@ -399,10 +399,12 @@ Table~\ref{tab:hyp_summary} summarizes each pre-measurement hypothesis against t
 \textbf{H2} & Supported & \texttt{V2} is $5.34\times$ faster than \texttt{V1} & Exceeded $>3.0\times$ threshold via row-major \texttt{i-k-j} access. \\
 \textbf{H3} & Supported & \texttt{V3} is $1.42\times$ faster than \texttt{V2} & Cut runtime by $29.8\%$ (well above $\ge 3\%$ threshold). \\
 \textbf{H4a} & Supported & \texttt{V3/V1} grows $3.92\times \to 6.45\times$ & \texttt{V1} fell to 0.86\,GFLOP/s; \texttt{V3} dropped only past 16\,MiB L3. \\
-\textbf{H4b} & Partial & Peak $7.18\times$ ($p=16$), $7.00\times$ ($p=32$) & $p=2,4$ scaled near-linearly; $p=8$ lagged ($4.85\times$, CV 20.8\%) likely due to unpinned SMT scheduling. \\
+\textbf{H4b} & Partial & Peak $7.18\times$ ($p=16$), $7.00\times$ ($p=32$) & $p=2,4$ scaled near-linearly; higher spread at $p=8$ ($4.85\times$, CV 20.8\%) may reflect thread placement, OS scheduling, or background load (no pinning was enforced). \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\textbf{Consistency across Task A and Task B:} At $N=1024$, \texttt{V1} had a median of 1.4264\,s in Task~A and 1.1915\,s in Task~B ($\approx$16.5\% difference), while their raw ranges overlap (1.13--1.56\,s vs.\ 1.10--1.55\,s). Because both series ran on a desktop Linux machine with normal background services, this variation falls within expected run-to-run variance (CV 10.4\% and 14.1\%); both series are therefore reported separately rather than merged.
 
 \subsection{Answers to Required Discussion Questions}
 \begin{enumerate}[leftmargin=1.6em, itemsep=1.5pt, topsep=2pt]
@@ -521,7 +523,7 @@ Task C & \texttt{V4} (1024, 32) & 0.026276 & 0.02782 & 0.026955 & 0.028389 & 0.0
 % =====================================================================
 \section{Environment Inventory Command Outputs}
 
-Key outputs from the ten required commands (full 628-line capture in \texttt{results/env/}):
+Key verbatim outputs from the ten required commands appear below. Because \texttt{/proc/cpuinfo} repeats identical blocks for all 16 logical CPUs, the complete unabridged 628-line capture is provided as a supporting file in \texttt{environment\_inventory.txt} (and \texttt{results/env/full\_environment\_inventory.txt} in the public repository):
 
 \begin{lstlisting}[basicstyle=\ttfamily\fontsize{6.6}{7.8}\selectfont,aboveskip=3pt,belowskip=2pt]
 $ date -Is  &&  hostname
