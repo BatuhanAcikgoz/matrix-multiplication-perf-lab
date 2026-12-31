@@ -1,0 +1,52 @@
+=== Task_A post snapshot at 2026-12-29T23:01:18+01:00 ===
+--- loadavg ---
+2.37 2.85 2.90 3/3310 621680
+
+--- meminfo_key ---
+MemTotal:       32106884 kB
+MemFree:         3308656 kB
+MemAvailable:   10433428 kB
+Buffers:         1102596 kB
+Cached:          4294712 kB
+SwapTotal:      16777208 kB
+SwapFree:       16696792 kB
+
+--- swapon ---
+NAME           TYPE      SIZE  USED PRIO
+/dev/zram0     partition   8G 78,5M  100
+/dev/nvme0n1p5 partition   8G    0B   10
+
+--- cpufreq_cpu0 ---
+scaling_driver: amd-pstate-epp
+scaling_governor: powersave
+energy_performance_preference: power
+scaling_cur_freq: 1100980
+boost: 0
+
+--- top_batch ---
+top - 23:01:18 up  9:19,  1 user,  load average: 2,37, 2,85, 2,90
+Tasks: 546 total, 1 running, 542 sleep, 0 d-sleep, 0 stopped, 3 zombie
+%Cpu(s):  1,9 us,  1,1 sy,  0,0 ni, 96,4 id,  0,0 wa,  0,3 hi,  0,3 si,  0,0 st 
+MiB Mem :  31354,4 total,  21165,1 used,  10189,3 avail,   6421,9 buff/cache    
+MiB Swap:  16384,0 total,     78,5 used,  16305,5 free.    3230,5 free Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+ 473202 batuhan+  16  -4 2112404 442088 201804 S  23,5   1,4  12:08.50 mission+
+   3843 batuhan+   8 -12 4402648 774648 170812 S   9,4   2,4  57:20.23 gnome-s+
+  22273 batuhan+  12  -8 1450,3g 840036 176880 S   9,4   2,6 127:55.38 youtube+
+   4129 batuhan+   8 -12  121124  31772  11000 S   4,7   0,1   4:04.60 pipewir+
+   8838 batuhan+  12  -8 1448,4g 202012 119900 S   4,7   0,6  11:26.01 electron
+   9838 batuhan+  16  -4   13,8g   1,4g 625184 S   4,7   4,4  58:16.91 firefox
+  21923 batuhan+  12  -8   53,1g 258640 207868 S   4,7   0,8  10:41.59 youtube+
+ 500453 batuhan+  16  -4 4488556   1,0g 267644 S   4,7   3,4   2:22.06 Isolate+
+ 598115 batuhan+  12  -8   53,1g 263764 211392 S   4,7   0,8   1:24.29 antigra+
+ 621690 batuhan+  16  -4   14472  10464   8244 R   4,7   0,0   0:00.02 top
+      1 root      20   0   34340  21504  12676 S   0,0   0,1   1:21.06 systemd
+      2 root      20   0       0      0      0 S   0,0   0,0   0:00.11 kthreadd
+      3 root      20   0       0      0      0 S   0,0   0,0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      7 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      8 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+

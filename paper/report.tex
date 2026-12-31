@@ -1,0 +1,557 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[a4paper, margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{cite}
+\usepackage{xurl}
+\usepackage{hyperref}
+
+\definecolor{linkdark}{HTML}{1A365D}
+\definecolor{codebg}{HTML}{F8F9FA}
+\definecolor{codeborder}{HTML}{D0D7DE}
+\definecolor{mutedgray}{HTML}{4A5568}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=linkdark,
+  citecolor=black,
+  pdftitle={Matrix Multiplication Performance Experiment: Compiler Optimization, Loop Locality, and OpenMP Scaling},
+  pdfauthor={Batuhan Acikgoz}
+}
+
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\renewcommand{\thetable}{\Roman{table}}
+
+\titleformat{\section}
+  {\normalfont\large\scshape}
+  {\thesection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{5pt plus 1pt}
+
+\titleformat{\subsection}
+  {\normalfont\normalsize\itshape}
+  {\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{9pt plus 2pt minus 1pt}{3pt plus 1pt}
+
+\captionsetup[table]{
+  font=small,
+  labelfont={sc},
+  textfont={sc},
+  labelsep=newline,
+  justification=centering,
+  skip=5pt
+}
+\captionsetup[figure]{
+  name=Fig.,
+  font=small,
+  labelsep=period,
+  skip=5pt
+}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeborder},
+  basicstyle=\ttfamily\footnotesize,
+  commentstyle=\color{mutedgray}\itshape,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  aboveskip=5pt,
+  belowskip=5pt,
+  xleftmargin=5pt,
+  xrightmargin=5pt
+}
+
+\linespread{1.08}
+\setlength{\parskip}{3.5pt}
+\setlength{\parindent}{0pt}
+\emergencystretch=1.5em
+
+\begin{document}
+
+% =====================================================================
+% Title Block
+% =====================================================================
+\begin{center}
+  {\LARGE\normalfont Matrix Multiplication Performance Experiment:\\[0.15em]
+  Compiler Optimization, Loop Locality, and OpenMP Scaling}\\[0.5em]
+  {\large\itshape Laboratory 05 --- Methodology of Scientific Research}\\[0.9em]
+  {\large Batuhan A\c{c}\i kg\"oz} \quad {\normalsize\color{mutedgray}(\texttt{eras-1984})}\\[0.2em]
+  {\normalsize Faculty of Computer Science and Artificial Intelligence}\\
+  {\normalsize Cz\k{e}stochowa University of Technology}\\[0.2em]
+  {\small \href{https://batuhanacikgoz.com.tr}{\texttt{batuhanacikgoz.com.tr}} \quad $|$ \quad \href{mailto:mail@batuhanacikgoz.com.tr}{\texttt{mail@batuhanacikgoz.com.tr}}}\\[0.3em]
+  {\small\color{mutedgray}December 29, 2026}
+\end{center}
+
+\vspace{5pt}
+\hrule
+\vspace{7pt}
+
+% =====================================================================
+% Abstract & Index Terms
+% =====================================================================
+\noindent\textbf{\textit{Abstract}---}This report studies the performance of double-precision matrix multiplication (\texttt{lab05.cpp}) on an 8-core / 16-thread AMD Ryzen~7 7840HS laptop running CachyOS Linux and GCC~16.2.1. We measure the effects of compiler optimization (\texttt{-O0} vs.\ \texttt{-O3}), loop order (\texttt{i-j-k} vs.\ \texttt{i-k-j}), combined manual edits (\texttt{const}, cached \texttt{Aik}, 4-way unrolling), matrix size ($N \in \{128\dots2048\}$), and OpenMP threads ($p \in \{1\dots32\}$). All 147 runs (21 warm-ups, 126 measured) passed validation. At $N=1024$, median runtime fell from 20.888\,s (\texttt{V0}) to 1.426\,s (\texttt{V1}, $14.64\times$), 0.267\,s (\texttt{V2}, $78.25\times$), and 0.187\,s (\texttt{V3}, $111.42\times$, 11.46\,GFLOP/s). Across sizes, \texttt{V3} beat \texttt{V1} by $3.92\times$ ($N=128$) to $6.45\times$ ($N=2048$). With OpenMP on \texttt{V4} at $N=1024$, speedup peaked at $p=16$ ($7.18\times$, 82.74\,GFLOP/s) and dropped slightly at $p=32$ ($7.00\times$).
+
+\vspace{3pt}
+\noindent\textbf{\textit{Index Terms}---}Matrix multiplication, GCC optimization, loop interchange, cache locality, OpenMP scaling.
+
+\vspace{5pt}
+\hrule
+
+% =====================================================================
+% I. Objective and Hypotheses
+% =====================================================================
+\section{Objective and Hypotheses}
+
+The goal of this lab is to run a reproducible performance experiment on double-precision matrix multiplication using \texttt{lab05.cpp}~\cite{lab05}. We measure only the \texttt{matMul()} function, check numerical correctness on every run, keep system conditions stable, and separate raw measurements from explanations~\cite{lab05,hoefler}.
+
+\subsection{Research Questions and Pre-Measurement Hypotheses}
+Before any tests, we wrote four hypotheses in \texttt{analysis/hypotheses\_and\_protocol.md}:
+
+\begin{itemize}[leftmargin=1.5em, itemsep=2.5pt]
+  \item \textbf{RQ1 / H1 (Compiler):} Compiling \texttt{i-j-k} with \texttt{-O3} (\texttt{V1}) will be $>2.5\times$ faster than \texttt{-O0} (\texttt{V0}) at $N=1024$, because \texttt{-O3} inlines vector access and keeps variables in registers~\cite{gccopt}. \emph{Rejected if:} $t_{\text{V1}} \ge t_{\text{V0}}$ or speedup $< 1.1\times$.
+  \item \textbf{RQ2 / H2 (Loop order):} Switching from \texttt{i-j-k} (\texttt{V1}) to \texttt{i-k-j} (\texttt{V2}) at \texttt{-O3} will give $>3.0\times$ speedup with the same $2N^3$ FLOPs, because \texttt{i-k-j} reads \texttt{B} and \texttt{C} row-by-row with better cache-line use and SIMD vectorization~\cite{drepper}. \emph{Rejected if:} $t_{\text{V2}} \ge t_{\text{V1}}$.
+  \item \textbf{RQ3 / H3 (Manual edits):} Adding \texttt{const}, cached \texttt{Aik}, and 4-way unrolling (\texttt{V3}) will cut runtime by $\ge 3\%$ over \texttt{V2} at $N=1024$, though less than H2. Only the combined effect is tested. \emph{Rejected if:} gain $< 3\%$ or \texttt{V3} is slower.
+  \item \textbf{RQ4 / H4 (Size \& OpenMP):} \emph{(H4a)} As $N$ grows from 128 to 2048, \texttt{V1}'s GFLOP/s will drop sharply past L2/L3 caches, while \texttt{V3} stays much faster (rejected if \texttt{V1} stays flat or beats \texttt{V3}). \emph{(H4b)} On \texttt{V4} ($N=1024$), speedup $S_p$ will grow sub-linearly to 8 physical cores, plateau near 16 SMT threads, and stop or drop at 32 threads (rejected if $E_p \ge 95\%$ at $p=16,32$ or $S_p \le 1.05$ for $p=2..8$).
+\end{itemize}
+
+\subsection{Variables and Controlled Conditions}
+\begin{itemize}[leftmargin=1.5em, itemsep=1.5pt]
+  \item \textbf{Independent:} Compiler flag (\texttt{-O0}, \texttt{-O3}), loop order (\texttt{i-j-k}, \texttt{i-k-j}), \texttt{V3} edits, matrix size ($N \in \{128, 256, 512, 1024, 2048\}$), and OpenMP threads ($p \in \{1, 2, 4, 8, 16, 32\}$).
+  \item \textbf{Dependent:} Kernel time $t$ [s], rate $P$ [GFLOP/s], variant speedup $S_{\text{variant}}$, parallel speedup $S_p$, parallel efficiency $E_p$ [\%], and validation status.
+  \item \textbf{Controlled:} Single bare-metal machine, nested \texttt{std::vector} matrix layout (contiguous rows, not guaranteed contiguous overall), \texttt{double} precision, fixed \texttt{init()}/\texttt{validate()}/\texttt{TimeCPU}, constant power mode (\texttt{powersave}, \texttt{boost=0}~\cite{amdpstate}), full CPU affinity (\texttt{0-15}), and \texttt{OMP\_DYNAMIC=FALSE}.
+\end{itemize}
+
+% =====================================================================
+% II. Environment and Methods
+% =====================================================================
+\section{Environment and Methods}
+
+\subsection{Hardware and Software Inventory}
+All ten required environment commands were run and saved in \path{results/env/} (key outputs in Appendix~B). Table~\ref{tab:env} summarizes the test machine.
+
+\begin{table}[H]
+\centering
+\caption{Test Platform Summary (\texttt{hplaptop16})}
+\label{tab:env}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{4.4cm} >{\raggedright\arraybackslash}X @{}}
+\toprule
+\textbf{Parameter} & \textbf{Recorded Value} \\
+\midrule
+Date / Host & \texttt{2026-12-29T22:48:16+01:00} / \texttt{hplaptop16} \\
+OS / Kernel / Virt. & CachyOS Linux / \texttt{7.4.0-6-cachyos x86\_64} / Bare metal (\texttt{none}) \\
+CPU & AMD Ryzen 7 7840HS (Zen~4, 1 socket, 8 physical cores, 16 logical CPUs; \texttt{/proc/cpuinfo} = 16) \\
+Caches & L1d: $8\times 32$\,KiB; L1i: $8\times 32$\,KiB; L2: $8\times 1$\,MiB; L3: 16\,MiB (shared) \\
+Frequency & \texttt{amd-pstate-epp}, \texttt{powersave}, \texttt{boost = 0} (max 3,800\,MHz, min 419.4\,MHz) \\
+RAM (\texttt{lsmem} / \texttt{meminfo}) & \texttt{31,5G} online (\texttt{MemTotal}: 32,106,884\,kB; \texttt{MemAvailable}: 11,249,164\,kB; \texttt{SwapFree}: 16,749,372\,kB) \\
+Compiler & \texttt{gcc} / \texttt{g++ (GCC) 16.2.1 20261122} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Harness and Implementation Variants}
+The original \texttt{lab05.cpp} was left unchanged. In this program, \texttt{init()} allocates and fills \texttt{A} ($N\times L$), \texttt{B} ($L\times M$), and zeros \texttt{C} ($N\times M$). Only \texttt{matMul()} runs between \texttt{tCPU.start()} and \texttt{tCPU.read()}, which call \texttt{gettimeofday()} (wall-clock time, non-monotonic, $1\,\mu\text{s}$ resolution)~\cite{gettimeofday}. Afterward, \texttt{validate()} checks $|D_{i,j} - C_{i,j}| \le 0.001$ outside the timer.
+
+Table~\ref{tab:variants} lists variants \texttt{V0}--\texttt{V4}, all built with zero warnings and zero errors (\path{results/build.log}). \texttt{V0} and \texttt{V1} use the exact same source file. For Task~B, separate copies in \path{src/size_sweep/} change only \texttt{int N=...;} in \texttt{main()} for $N \in \{128, 256, 512, 1024, 2048\}$ (all divisible by 4 for \texttt{V3}'s 4-way unroll).
+
+\begin{table}[H]
+\centering
+\caption{Implementation Variants and Build Commands}
+\label{tab:variants}
+\small
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X @{}}
+\toprule
+\textbf{ID} & \textbf{Implementation} & \textbf{Exact Build Command} \\
+\midrule
+\texttt{V0} & Original \texttt{i-j-k} baseline (\texttt{-O0}) & \texttt{g++ src/lab05\_v0.cpp -o build/lab05\_v0 -W -Wall -pedantic -pipe -O0} \\
+\texttt{V1} & Same \texttt{i-j-k} source (\texttt{-O3}) & \texttt{g++ src/lab05\_v0.cpp -o build/lab05\_v1 -W -Wall -pedantic -pipe -O3} \\
+\texttt{V2} & \texttt{i-k-j} loop interchange & \texttt{g++ src/lab05\_v2.cpp -o build/lab05\_v2 -W -Wall -pedantic -pipe -O3} \\
+\texttt{V3} & \texttt{i-k-j} + \texttt{const} + \texttt{Aik} + 4$\times$ unroll & \texttt{g++ src/lab05\_v3.cpp -o build/lab05\_v3 -W -Wall -pedantic -pipe -O3} \\
+\texttt{V4} & \texttt{V3} + \texttt{\#pragma omp parallel for} & \texttt{g++ src/lab05\_v4.cpp -o build/lab05\_v4 -W -Wall -pedantic -pipe -O3 -fopenmp} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:methods} explains each tested method in plain terms so that any reader can follow what changes at each step without inspecting C++ internals.
+
+\begin{table}[H]
+\centering
+\caption{Plain-Language Summary of Each Tested Method (\texttt{V0}--\texttt{V4})}
+\label{tab:methods}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{} l >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.3cm} @{}}
+\toprule
+\textbf{ID} & \textbf{Method} & \textbf{What Changes} & \textbf{Expected Effect} \\
+\midrule
+\texttt{V0} & Unoptimized baseline & Standard triple loop (\texttt{i-j-k}) compiled with \texttt{-O0} (no compiler optimization). & Reference point; slow due to repeated memory loads and uninlined vector calls. \\
+\texttt{V1} & Compiler optimization & Identical \texttt{V0} code compiled with \texttt{-O3}~\cite{gccopt}. & Removes function-call overhead and keeps loop variables in CPU registers. \\
+\texttt{V2} & Loop interchange & Swaps inner loops from \texttt{i-j-k} to \texttt{i-k-j} (same $2N^3$ FLOPs). & Reads rows of \texttt{B} and \texttt{C} sequentially, improving cache-line reuse and SIMD~\cite{drepper}. \\
+\texttt{V3} & Combined manual edits & Marks inputs \texttt{const}, stores \texttt{A[i][k]} in a local variable \texttt{Aik}, and unrolls the inner loop 4$\times$. & Reduces repeated indexing and loop-control overhead; tested as one combined bundle. \\
+\texttt{V4} & Shared-memory parallelism & Adds \texttt{\#pragma omp parallel for} on the outer \texttt{i} loop (\texttt{-fopenmp})~\cite{openmp}. & Splits independent output rows of \texttt{C} across multiple CPU cores. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Protocol and Metrics}
+Each configuration ran 1 warm-up (excluded from summaries) plus $n = 6$ fresh processes in randomized round order (\texttt{seed = 202605}). Because each process runs \texttt{init()} first, timings reflect post-initialization execution rather than a cold cache. OpenMP runs used \texttt{OMP\_NUM\_THREADS=$p$ OMP\_DYNAMIC=FALSE} across CPUs \texttt{0-15}; a separate helper (\path{src/omp_team_check.cpp}) verified \texttt{omp\_get\_dynamic()=0} and actual team size $= p$ for $p \in \{1, 2, 4, 8, 16, 32\}$ (\path{results/omp_team_verification.txt}).
+
+For $A \in \mathbb{R}^{N \times L}$, $B \in \mathbb{R}^{L \times M}$, and $C \in \mathbb{R}^{N \times M}$:
+\begin{equation}
+\begin{aligned}
+F = 2 N M L \text{ [FLOPs]}, \quad P = \frac{F}{t^{*} \cdot 10^{9}} \text{ [GFLOP/s]}, \\
+S_{\text{variant}} = \frac{t^{*}_{\text{V0}}}{t^{*}_{\text{variant}}}, \quad S_p = \frac{t^{*}_{\text{V4},1}}{t^{*}_{\text{V4},p}}, \quad E_p = \frac{S_p}{p} \times 100\text{ [\%]}.
+\end{aligned}
+\end{equation}
+We use the \textbf{median} $t^{*}$ as our primary timing statistic because OS timing noise often produces a few slow outliers, which the mean hides~\cite{hoefler}. We also report min, max, mean $\bar{t}$, sample SD $s$, and $\text{CV} = 100 \cdot s / \bar{t}$. Headline $P$ is always computed from $t^{*}$, not by averaging per-trial GFLOP/s values.
+
+% =====================================================================
+% III. Experimental Results
+% =====================================================================
+\section{Experimental Results}
+
+All 147 runs (21 warm-ups + 126 measured trials) printed \texttt{Result - correct}. Raw timings are in Appendix~A and \path{results/raw_measurements.csv}.
+
+\subsection{Task A: Variant Comparison at $N = M = L = 1024$}
+Table~\ref{tab:task_a} and Fig.~\ref{fig:task_a} show the results at $1024^3$ ($F = 2.1475 \times 10^{9}$ FLOPs). Each optimization step gave a clear speedup: \texttt{-O3} ($14.64\times$), \texttt{i-k-j} ($5.34\times$ over \texttt{V1}), and \texttt{V3} manual edits ($1.42\times$ over \texttt{V2}, reaching $111.42\times$ over \texttt{V0}). OpenMP at $p=1$ added only $+0.88\%$ overhead vs.\ \texttt{V3}.
+
+\begin{table}[H]
+\centering
+\caption{Task A Summary at $N=M=L=1024$ (Baseline: \texttt{V0}; Primary Statistic: Median)}
+\label{tab:task_a}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\textbf{Variant / $p$} & \textbf{Size} & $n$ & \textbf{Min [s]} & \textbf{Max [s]} & \textbf{Median [s]} & \textbf{Mean $\pm$ SD [s]} & \textbf{CV [\%]} & \textbf{$P$ [GFLOP/s]} & \textbf{Speedup} \\
+\midrule
+\texttt{V0} & $1024^3$ & 6 & 20.6251 & 21.5172 & \textbf{20.8882} & 20.9885 $\pm$ 0.3984 & 1.90 & 0.1028 & 1.00$\times$ \\
+\texttt{V1} & $1024^3$ & 6 & 1.1268 & 1.5614 & \textbf{1.4264} & 1.3921 $\pm$ 0.1450 & 10.42 & 1.5055 & 14.64$\times$ \\
+\texttt{V2} & $1024^3$ & 6 & 0.2285 & 0.2987 & \textbf{0.2669} & 0.2636 $\pm$ 0.0242 & 9.18 & 8.0447 & 78.25$\times$ \\
+\texttt{V3} & $1024^3$ & 6 & 0.1855 & 0.1923 & \textbf{0.1875} & 0.1885 $\pm$ 0.0030 & 1.58 & 11.4553 & 111.42$\times$ \\
+\texttt{V4 / 1} & $1024^3$ & 6 & 0.1807 & 0.2046 & \textbf{0.1891} & 0.1900 $\pm$ 0.0089 & 4.68 & 11.3559 & 110.46$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig1_variant_comparison_1024.pdf}
+\caption{Task A at $N=1024$ ($n=6$ per variant). (a)~Log-scale median runtime across \texttt{V0}--\texttt{V4(1)} with raw trials. (b)~Linear zoom on \texttt{V2}, \texttt{V3}, and \texttt{V4(1)} with mean $\pm$ SD, median, and GFLOP/s.}
+\label{fig:task_a}
+\end{figure}
+
+\subsection{Task B: Matrix Size Sweep on \texttt{V1} and \texttt{V3}}
+With $>9.4$\,GiB RAM free, we tested all five sizes up to $N=2048$ ($32N^2 = 128$\,MiB including \texttt{D}). As shown in Table~\ref{tab:task_b} and Fig.~\ref{fig:task_b}, \texttt{V1} dropped steadily from 3.12 to 0.86\,GFLOP/s as matrices grew past L2 and L3. \texttt{V3} stayed at 11.27--12.23\,GFLOP/s up to $N=1024$, then fell to 5.57\,GFLOP/s at $N=2048$ (where \texttt{B} alone is 32\,MiB $> 16$\,MiB L3). The \texttt{V3/V1} ratio grew from $3.92\times$ to $6.45\times$.
+
+\begin{table}[H]
+\centering
+\caption{Task B Size Sweep for \texttt{V1} and \texttt{V3} (\texttt{-O3}; Primary Statistic: Median; Baseline at Each Size: \texttt{V1})}
+\label{tab:task_b}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+\textbf{Var.} & \textbf{Size} & \textbf{$24N^2$ [MiB]} & $n$ & \textbf{Min [s]} & \textbf{Max [s]} & \textbf{Median [s]} & \textbf{Mean $\pm$ SD [s]} & \textbf{CV [\%]} & \textbf{$P$ [GFLOP/s]} & \textbf{V3/V1} \\
+\midrule
+\texttt{V1} & $128^3$  & 0.38  & 6 & 0.001336 & 0.001373 & 0.001346 & 0.001352 $\pm$ 0.000015 & 1.11  & 3.1161  & 1.00$\times$ \\
+\texttt{V3} & $128^3$  & 0.38  & 6 & 0.000339 & 0.000512 & 0.000343 & 0.000370 $\pm$ 0.000070 & 18.78 & 12.2283 & 3.92$\times$ \\
+\midrule
+\texttt{V1} & $256^3$  & 1.50  & 6 & 0.012399 & 0.013137 & 0.012644 & 0.012679 $\pm$ 0.000282 & 2.22  & 2.6539  & 1.00$\times$ \\
+\texttt{V3} & $256^3$  & 1.50  & 6 & 0.002710 & 0.002791 & 0.002757 & 0.002753 $\pm$ 0.000031 & 1.14  & 12.1684 & 4.59$\times$ \\
+\midrule
+\texttt{V1} & $512^3$  & 6.00  & 6 & 0.118653 & 0.124040 & 0.120482 & 0.120879 $\pm$ 0.001911 & 1.58  & 2.2280  & 1.00$\times$ \\
+\texttt{V3} & $512^3$  & 6.00  & 6 & 0.022270 & 0.024071 & 0.023016 & 0.022995 $\pm$ 0.000651 & 2.83  & 11.6632 & 5.23$\times$ \\
+\midrule
+\texttt{V1} & $1024^3$ & 24.00 & 6 & 1.099060 & 1.554080 & 1.191450 & 1.261142 $\pm$ 0.178134 & 14.12 & 1.8024  & 1.00$\times$ \\
+\texttt{V3} & $1024^3$ & 24.00 & 6 & 0.184302 & 0.202107 & 0.190629 & 0.192583 $\pm$ 0.007680 & 3.99  & 11.2653 & 6.25$\times$ \\
+\midrule
+\texttt{V1} & $2048^3$ & 96.00 & 6 & 19.6594  & 20.0259  & 19.8994  & 19.8670 $\pm$ 0.1320    & 0.66  & 0.8633  & 1.00$\times$ \\
+\texttt{V3} & $2048^3$ & 96.00 & 6 & 2.9487   & 3.1141   & 3.0864   & 3.0694 $\pm$ 0.0612     & 1.99  & 5.5664  & 6.45$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig2_size_sweep.pdf}
+\caption{Task B size sweep for \texttt{V1} and \texttt{V3}. (a)~Median runtime on log-log axes with an $O(N^3)$ reference line. (b)~Computational rate $P$ [GFLOP/s] with trial points and Zen~4 L2/L3 cache thresholds.}
+\label{fig:task_b}
+\end{figure}
+
+\subsection{Task C: OpenMP Thread Scaling on \texttt{V4} ($N = M = L = 1024$)}
+Table~\ref{tab:task_c} and Fig.~\ref{fig:task_c} show parallel scaling using \texttt{V4} ($p=1$) as baseline. Speedup was near-linear at $p=2$ ($2.00\times$) and $p=4$ ($3.93\times$), more variable at $p=8$ ($4.85\times$, CV 20.8\%), peaked at $p=16$ (\textbf{82.74\,GFLOP/s}, $7.18\times$), and dropped slightly at $p=32$ ($7.00\times$).
+
+\begin{table}[H]
+\centering
+\caption{Task C OpenMP Scaling for \texttt{V4} at $N=1024$ (Baseline: \texttt{V4} with $p=1$; Primary Statistic: Median)}
+\label{tab:task_c}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{rrrrrrrrrr}
+\toprule
+\textbf{Threads $p$} & $n$ & \textbf{Min [s]} & \textbf{Max [s]} & \textbf{Median [s]} & \textbf{Mean $\pm$ SD [s]} & \textbf{CV [\%]} & \textbf{$P$ [GFLOP/s]} & \textbf{$S_p$} & \textbf{$E_p$ [\%]} \\
+\midrule
+1  & 6 & 0.179795 & 0.191969 & \textbf{0.186366} & 0.186624 $\pm$ 0.004850 & 2.60  & 11.5229 & 1.00$\times$ & 100.00 \\
+2  & 6 & 0.090556 & 0.095046 & \textbf{0.093379} & 0.093143 $\pm$ 0.001585 & 1.70  & 22.9975 & 2.00$\times$ & 99.79  \\
+4  & 6 & 0.046232 & 0.053224 & \textbf{0.047441} & 0.048529 $\pm$ 0.002761 & 5.69  & 45.2664 & 3.93$\times$ & 98.21  \\
+8  & 6 & 0.031341 & 0.053629 & \textbf{0.038400} & 0.040464 $\pm$ 0.008400 & 20.76 & 55.9248 & 4.85$\times$ & 60.67  \\
+16 & 6 & 0.024228 & 0.028026 & \textbf{0.025953} & 0.025979 $\pm$ 0.001548 & 5.96  & 82.7435 & 7.18$\times$ & 44.88  \\
+32 & 6 & 0.024610 & 0.028389 & \textbf{0.026616} & 0.026638 $\pm$ 0.001382 & 5.19  & 80.6855 & 7.00$\times$ & 21.88  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig3_openmp_scaling.pdf}
+\caption{Task C OpenMP scaling on \texttt{V4} at $N=1024$. (a)~Observed speedup $S_p$ vs.\ ideal $S_p = p$. (b)~Parallel efficiency $E_p$ [\%] with physical-core (8), SMT (16), and oversubscription (32) markers.}
+\label{fig:task_c}
+\end{figure}
+
+\subsection{Visual Overview: Memory Access and Cumulative Speedup}
+Fig.~\ref{fig:waterfall} connects the main performance mechanism with the full optimization pipeline at $N=1024$. Panel~(a) illustrates why \texttt{i-k-j} scans contiguous rows instead of jumping across rows in \texttt{B}. Panel~(b) summarizes the step-by-step gain from \texttt{V0} (1.0$\times$) to \texttt{V4} at 16 threads (805$\times$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig4_locality_and_waterfall.pdf}
+\caption{Conceptual locality mechanism and cumulative gain at $N=1024$. (a)~Row-major memory access in \texttt{i-j-k} vs.\ \texttt{i-k-j}. (b)~Step-by-step speedup from \texttt{V0} to \texttt{V4} ($p=16$) with per-step multipliers.}
+\label{fig:waterfall}
+\end{figure}
+
+% =====================================================================
+% IV. Data Quality and Sensitivity Analysis
+% =====================================================================
+\section{Data Quality and Sensitivity Analysis}
+
+During all 126 trials, \texttt{MemAvailable} stayed between 9.47 and 10.05\,GiB with negligible swap change ($\le 1.2$\,MiB). Load logs (\path{results/load_logs/}) recorded moderate desktop background load (1-min load 1.98--5.17).
+
+Our pre-declared rule excludes a trial from a secondary summary \emph{only} if both (1)~runtime $> \text{median} + 3\cdot\text{MAD}$ and $>10\%$ above median, and (2)~logs show $>10$\,MiB swap drop, $<512$\,MiB free RAM, or $>25\%$ non-benchmark CPU. No trial met both conditions (\textbf{0 exclusions}, 0.00\% change), so all 126 trials were kept without manufacturing an outlier.
+
+As a simple sensitivity check, Table~\ref{tab:sensitivity} drops the slowest run of \texttt{Task A / V1} (1.5614\,s, the least stable case) and recomputes the results. The median changes by only $-0.85\%$, while the mean changes by $-2.43\%$. This shows that our conclusions do not depend on a single slow run.
+
+\begin{table}[H]
+\centering
+\caption{Sensitivity Check on \texttt{Task A / V1} ($N=1024$)}
+\label{tab:sensitivity}
+\small
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Metric} & \textbf{All 6 runs} & \textbf{Without slowest} & \textbf{Change} \\
+\midrule
+Median [s] & 1.4264 & 1.4143 & $-0.85\%$ \\
+Mean [s] & 1.3921 & 1.3582 & $-2.43\%$ \\
+Rate $P$ [GFLOP/s] & 1.5055 & 1.5184 & $+0.86\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Timer note:} \texttt{gettimeofday()} is non-monotonic and has $1\,\mu\text{s}$ resolution~\cite{gettimeofday}. At $N=128$, \texttt{V3} takes $343\,\mu\text{s}$ (CV 18.78\%), where timer precision and brief OS interrupts add noticeable relative noise.
+
+Fig.~\ref{fig:var_ratio} visualizes both run-to-run variability across all $N=1024$ configurations and how \texttt{V3}'s locality advantage over \texttt{V1} widens with matrix size.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig5_variability_and_ratio.pdf}
+\caption{Measurement stability and size-scaling ratio. (a)~All $n=6$ trials normalized to each configuration's median ($t_i / t^*$) with CV labels; \texttt{V4} ($p=8$) and \texttt{V1} show the widest spread. (b)~\texttt{V3/V1} median speedup across $N=128..2048$ relative to L2 and L3 cache sizes.}
+\label{fig:var_ratio}
+\end{figure}
+
+% =====================================================================
+% V. Discussion
+% =====================================================================
+\section{Discussion}
+
+\subsection{Hypothesis Check}
+Table~\ref{tab:hyp_summary} summarizes each pre-measurement hypothesis against the observed results.
+
+\begin{table}[H]
+\centering
+\caption{Summary of Pre-Measurement Hypotheses vs.\ Observed Outcomes}
+\label{tab:hyp_summary}
+\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\textwidth}{@{} l l >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}X @{}}
+\toprule
+\textbf{Hyp.} & \textbf{Verdict} & \textbf{Observed Result} & \textbf{Main Takeaway} \\
+\midrule
+\textbf{H1} & Supported & \texttt{V1} is $14.64\times$ faster than \texttt{V0} & Exceeded $>2.5\times$ threshold via \texttt{-O3} optimization~\cite{gccopt}. \\
+\textbf{H2} & Supported & \texttt{V2} is $5.34\times$ faster than \texttt{V1} & Exceeded $>3.0\times$ threshold via row-major \texttt{i-k-j} access. \\
+\textbf{H3} & Supported & \texttt{V3} is $1.42\times$ faster than \texttt{V2} & Cut runtime by $29.8\%$ (well above $\ge 3\%$ threshold). \\
+\textbf{H4a} & Supported & \texttt{V3/V1} grows $3.92\times \to 6.45\times$ & \texttt{V1} fell to 0.86\,GFLOP/s; \texttt{V3} dropped only past 16\,MiB L3. \\
+\textbf{H4b} & Partial & Peak $7.18\times$ ($p=16$), $7.00\times$ ($p=32$) & $p=2,4$ scaled near-linearly; $p=8$ lagged ($4.85\times$, CV 20.8\%) likely due to unpinned SMT scheduling. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Answers to Required Discussion Questions}
+\begin{enumerate}[leftmargin=1.6em, itemsep=1.5pt, topsep=2pt]
+  \item \textbf{Excluding init/validation from timing:} Allocation, initialization, and \texttt{validate()} are harness work, not \texttt{matMul()}. Excluding them isolates kernel speed (e.g., at $N=2048$, \texttt{V3} takes 3.09\,s vs.\ $\approx$23\,s total with \texttt{validate()}), meaning reported GFLOP/s measures kernel speed after init, not full program runtime.
+  \item \textbf{Why \texttt{i-k-j} beats \texttt{i-j-k} at the same FLOPs:} In \texttt{std::vector<std::vector<double>\kern0pt>}, each row is contiguous, while different rows live on separate heap blocks. \texttt{i-j-k} jumps across rows in \texttt{B[k][j]} (1 double per 64\,B cache line), whereas \texttt{i-k-j} streams sequentially through \texttt{B[k][j]} and \texttt{C[i][j]}, improving cache-line use, prefetching, and SIMD vectorization~\cite{drepper}.
+  \item \textbf{What \texttt{V3} proves and cannot prove:} \texttt{V3} proves the \emph{combined} edits (\texttt{const}, \texttt{Aik}, 4-way unroll) give a $1.42\times$ gain on GCC~16.2.1. Measuring each edit's separate share requires three intermediate variants.
+  \item \textbf{Thread safety of \texttt{V4} and data races:} \texttt{\#pragma omp parallel for} splits outer \texttt{i} iterations~\cite{openmp}. Each thread writes only to its own row \texttt{C[i][0..M-1]}; \texttt{A} and \texttt{B} are read-only and \texttt{k, j, Aik} are local. Parallelizing \texttt{k} without a reduction/atomic, or sharing \texttt{Aik}, would cause data races on \texttt{C[i][j]}.
+  \item \textbf{Statistics, reciprocals, and sensitivity:} Median resists OS spikes, mean gives average time, and SD/CV show spread. Computing $P$ from summary time avoids reciprocal bias: for \texttt{Task A / V1}, $F/(t_{\text{mean}}\cdot 10^9) = 1.5426$\,GFLOP/s vs.\ 1.5583\,GFLOP/s from averaging per-trial rates. Table~\ref{tab:sensitivity} shows $<1\%$ median sensitivity to the slowest run.
+  \item \textbf{Threads, physical cores, and logical CPUs:} With 8 physical cores and 16 SMT threads, speedup is bounded near the 8 cores' FP/SIMD capacity ($S_{16}=7.18\times$, $E_{16}=44.9\%$). At $p=32$, oversubscription adds context-switching overhead ($S_{32}=7.00\times$, $E_{32}=21.9\%$).
+  \item \textbf{Direct evidence for cache/memory claims:} Timing curves only match cache sizes; direct proof requires hardware counters (\texttt{perf stat} for L1/L2/LLC misses and bandwidth) and disassembly (\texttt{objdump -d}) for SIMD instructions.
+  \item \textbf{Limits to generalization:} Results are specific to this Ryzen~7 7840HS (boost off, 3.80\,GHz), GCC~16.2.1 (\texttt{-O3}), nested \texttt{std::vector}, and untiled loops. Other CPUs, flat 1D arrays, or blocked BLAS (\texttt{DGEMM}) will behave differently.
+\end{enumerate}
+
+% =====================================================================
+% VI. Conclusions and Reproducibility
+% =====================================================================
+\section{Conclusions and Reproducibility}
+
+On the tested CachyOS / AMD Ryzen~7 7840HS (3.80\,GHz, boost off) and GCC~16.2.1 setup:
+\begin{enumerate}[leftmargin=1.6em, itemsep=1pt, topsep=2pt]
+  \item \textbf{RQ1:} \texttt{-O3} speeds up \texttt{i-j-k} by \textbf{$14.64\times$} at $N=1024$ (20.89\,s $\to$ 1.43\,s).
+  \item \textbf{RQ2:} Loop interchange (\texttt{i-k-j}) adds \textbf{$5.34\times$} ($78.25\times$ over \texttt{V0}, 8.04\,GFLOP/s).
+  \item \textbf{RQ3:} The combined \texttt{V3} edits add \textbf{$1.42\times$} ($111.42\times$ over \texttt{V0}, 11.46\,GFLOP/s).
+  \item \textbf{RQ4:} \texttt{V3/V1} rises from $3.92\times$ ($N=128$) to $6.45\times$ ($N=2048$). OpenMP on \texttt{V4} ($N=1024$) peaks at $p=16$ (\textbf{82.74\,GFLOP/s}, $7.18\times$ parallel, $805\times$ over \texttt{V0}) and dips slightly at $p=32$ ($7.00\times$).
+\end{enumerate}
+
+All source variants, build and analysis scripts, environment logs, and raw CSV datasets are publicly available at \url{https://github.com/BatuhanAcikgoz/matrix-multiplication-perf-lab}. To reproduce the experiment:
+\begin{lstlisting}[language=bash,aboveskip=2pt,belowskip=2pt]
+git clone https://github.com/BatuhanAcikgoz/matrix-multiplication-perf-lab.git
+cd matrix-multiplication-perf-lab
+bash scripts/env_inventory.sh && bash scripts/build.sh
+python3 scripts/run_experiments.py
+uv run --with matplotlib --with numpy scripts/analyze_and_plot.py
+uv run --with matplotlib --with numpy scripts/plot_extra_figures.py
+\end{lstlisting}
+
+% =====================================================================
+% References (IEEE Style)
+% =====================================================================
+\begin{thebibliography}{7}
+\footnotesize
+\setlength{\itemsep}{1.5pt}
+
+\bibitem{lab05}
+K.~Rojek, ``Matrix Multiplication Performance Experiment: Methodology of Scientific Research, Laboratory 05,'' \textit{Course Material, Cz\k{e}stochowa University of Technology}, 2026.
+
+\bibitem{drepper}
+U.~Drepper, ``What Every Programmer Should Know About Memory,'' \textit{Red Hat, Inc.}, Tech.\ Rep., Nov.~2007.
+
+\bibitem{gccopt}
+Free Software Foundation, ``GCC Online Documentation: Options That Control Optimization,'' \url{https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html}.
+
+\bibitem{openmp}
+OpenMP Architecture Review Board, ``OpenMP Application Programming Interface, Version 5.2,'' Nov.~2021. [Online]. Available: \url{https://www.openmp.org/specifications/}
+
+\bibitem{hoefler}
+T.~Hoefler and R.~Belli, ``Scientific Benchmarking of Parallel Computing Systems: Twelve Ways to Tell the Masses When Reporting Performance Results,'' in \textit{Proc.\ SC15}, Austin, TX, USA, Nov.~2015, pp.~1--12. [Online]. Available: \url{https://htor.inf.ethz.ch/publications/img/hoefler-scientific-benchmarking.pdf}
+
+\bibitem{gettimeofday}
+Linux man-pages Project, ``\texttt{gettimeofday(2)} --- Linux Programmer's Manual,'' \url{https://man7.org/linux/man-pages/man2/gettimeofday.2.html}.
+
+\bibitem{amdpstate}
+The Linux Kernel Documentation, ``\texttt{amd-pstate} CPU Performance Scaling Driver.'' [Online]. Available: \url{https://docs.kernel.org/admin-guide/pm/amd-pstate.html}
+
+\end{thebibliography}
+
+% =====================================================================
+% Appendix A: Complete Raw Measured Trial Times
+% =====================================================================
+\newpage
+\appendix
+\section{Complete Raw Measured Trial Times ($n = 6$ per Configuration)}
+
+Table~\ref{tab:raw_all} lists all 126 measured \texttt{matMul()} timings (seconds, rounds 1--6). Every trial printed \texttt{Result - correct}. Full metadata and warm-ups are in \path{results/raw_measurements.csv}.
+
+\begin{table}[H]
+\centering
+\caption{All 126 Measured \texttt{matMul()} Timings [s] Across Tasks A, B, and C}
+\label{tab:raw_all}
+\scriptsize
+\renewcommand{\arraystretch}{0.88}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrrrrr}
+\toprule
+\textbf{Task} & \textbf{Config ($N, p$)} & \textbf{R1 [s]} & \textbf{R2 [s]} & \textbf{R3 [s]} & \textbf{R4 [s]} & \textbf{R5 [s]} & \textbf{R6 [s]} & \textbf{Status} \\
+\midrule
+Task A & \texttt{V0} (1024, --) & 20.6251 & 20.6758 & 20.6381 & 21.3742 & 21.5172 & 21.1006 & 6/6 ok \\
+Task A & \texttt{V1} (1024, --) & 1.4386 & 1.36637 & 1.41429 & 1.5614 & 1.12681 & 1.44515 & 6/6 ok \\
+Task A & \texttt{V2} (1024, --) & 0.228492 & 0.271521 & 0.298745 & 0.274017 & 0.262368 & 0.246578 & 6/6 ok \\
+Task A & \texttt{V3} (1024, --) & 0.186056 & 0.192259 & 0.188127 & 0.18548 & 0.186806 & 0.191985 & 6/6 ok \\
+Task A & \texttt{V4} (1024, 1)  & 0.18747 & 0.180655 & 0.204581 & 0.190744 & 0.194731 & 0.181877 & 6/6 ok \\
+\midrule
+Task B & \texttt{V1} (128, --)  & 0.001347 & 0.001336 & 0.001373 & 0.001345 & 0.001342 & 0.001368 & 6/6 ok \\
+Task B & \texttt{V3} (128, --)  & 0.000343 & 0.00034 & 0.000344 & 0.000339 & 0.000512 & 0.000343 & 6/6 ok \\
+Task B & \texttt{V1} (256, --)  & 0.012843 & 0.013137 & 0.012407 & 0.012694 & 0.012593 & 0.012399 & 6/6 ok \\
+Task B & \texttt{V3} (256, --)  & 0.002751 & 0.002791 & 0.002779 & 0.00271 & 0.002764 & 0.002724 & 6/6 ok \\
+Task B & \texttt{V1} (512, --)  & 0.12404 & 0.121871 & 0.121087 & 0.118653 & 0.119878 & 0.119747 & 6/6 ok \\
+Task B & \texttt{V3} (512, --)  & 0.024071 & 0.022871 & 0.023197 & 0.022401 & 0.02316 & 0.02227 & 6/6 ok \\
+Task B & \texttt{V1} (1024, --) & 1.09906 & 1.55408 & 1.39132 & 1.24203 & 1.14087 & 1.13949 & 6/6 ok \\
+Task B & \texttt{V3} (1024, --) & 0.193817 & 0.184302 & 0.202107 & 0.186699 & 0.187441 & 0.20113 & 6/6 ok \\
+Task B & \texttt{V1} (2048, --) & 19.6594 & 19.9019 & 19.9498 & 19.8969 & 19.7679 & 20.0259 & 6/6 ok \\
+Task B & \texttt{V3} (2048, --) & 2.94871 & 3.07437 & 3.09621 & 3.10643 & 3.11413 & 3.07653 & 6/6 ok \\
+\midrule
+Task C & \texttt{V4} (1024, 1)  & 0.179795 & 0.187518 & 0.191962 & 0.191969 & 0.185215 & 0.183285 & 6/6 ok \\
+Task C & \texttt{V4} (1024, 2)  & 0.095046 & 0.094171 & 0.093833 & 0.092327 & 0.090556 & 0.092925 & 6/6 ok \\
+Task C & \texttt{V4} (1024, 4)  & 0.053224 & 0.050332 & 0.046712 & 0.04817 & 0.046503 & 0.046232 & 6/6 ok \\
+Task C & \texttt{V4} (1024, 8)  & 0.041665 & 0.035134 & 0.034746 & 0.031341 & 0.046269 & 0.053629 & 6/6 ok \\
+Task C & \texttt{V4} (1024, 16) & 0.026011 & 0.024328 & 0.024228 & 0.025896 & 0.028026 & 0.027388 & 6/6 ok \\
+Task C & \texttt{V4} (1024, 32) & 0.026276 & 0.02782 & 0.026955 & 0.028389 & 0.025776 & 0.02461 & 6/6 ok \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+% Appendix B: Environment Inventory Outputs
+% =====================================================================
+\section{Environment Inventory Command Outputs}
+
+Key outputs from the ten required commands (full 628-line capture in \texttt{results/env/}):
+
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{6.6}{7.8}\selectfont,aboveskip=3pt,belowskip=2pt]
+$ date -Is  &&  hostname
+2026-12-29T22:48:16+01:00  |  hplaptop16
+$ uname -a
+Linux hplaptop16 7.4.0-6-cachyos #1 SMP PREEMPT_DYNAMIC Sat, 26 Dec 2026 09:50:11 +0000 x86_64 GNU/Linux
+$ cat /etc/os-release
+NAME="CachyOS Linux"  PRETTY_NAME="CachyOS"  ID=cachyos  ID_LIKE=arch  BUILD_ID=rolling
+$ lscpu (key fields)
+Architecture: x86_64 | CPU(s): 16 | On-line CPU(s) list: 0-15
+Model name: AMD Ryzen 7 7840HS w/ Radeon 780M Graphics (Family 25, Model 116, Stepping 1)
+Thread(s) per core: 2 | Core(s) per socket: 8 | Socket(s): 1 | NUMA node(s): 1
+Frequency boost: disabled | CPU max MHz: 3801,0000 | CPU min MHz: 419,4210 | BogoMIPS: 7585,72
+L1d: 256 KiB (8 inst) | L1i: 256 KiB (8 inst) | L2: 8 MiB (8 inst) | L3: 16 MiB (1 inst)
+
+$ grep -c '^processor' /proc/cpuinfo  ->  16 (processors 0..15, bogomips: 7585.72)
+
+$ lsmem
+RANGE                                 SIZE  STATE REMOVABLE  BLOCK
+0x0000000000000000-0x000000005fffffff 1,5G online       yes   0-11
+0x0000000100000000-0x000000087fffffff  30G online       yes 32-271
+Memory block size: 128M | Total online memory: 31,5G | Total offline memory: 0B
+
+$ head -n 16 /proc/meminfo (key lines)
+MemTotal: 32106884 kB | MemFree: 2672104 kB | MemAvailable: 11249164 kB
+Buffers: 1223896 kB | Cached: 4976468 kB | SwapTotal: 16777208 kB | SwapFree: 16749372 kB
+
+$ gcc --version && g++ --version
+gcc (GCC) 16.2.1 20261122
+g++ (GCC) 16.2.1 20261122
+\end{lstlisting}
+
+\end{document}

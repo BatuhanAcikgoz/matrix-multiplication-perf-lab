@@ -1,0 +1,21 @@
+=== Lab 05 Build Log (2026-12-29T22:53:48+01:00) ===
+g++ (GCC) 16.2.1 20261122
+
+$ g++ src/lab05_v0.cpp -o build/lab05_v0 -W -Wall -pedantic -pipe -O0
+$ g++ src/lab05_v0.cpp -o build/lab05_v1 -W -Wall -pedantic -pipe -O3
+$ g++ src/lab05_v2.cpp -o build/lab05_v2 -W -Wall -pedantic -pipe -O3
+$ g++ src/lab05_v3.cpp -o build/lab05_v3 -W -Wall -pedantic -pipe -O3
+$ g++ src/lab05_v4.cpp -o build/lab05_v4 -W -Wall -pedantic -pipe -O3 -fopenmp
+$ g++ src/size_sweep/lab05_v1_n128.cpp -o build/size_sweep/lab05_v1_n128 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v3_n128.cpp -o build/size_sweep/lab05_v3_n128 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v1_n256.cpp -o build/size_sweep/lab05_v1_n256 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v3_n256.cpp -o build/size_sweep/lab05_v3_n256 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v1_n512.cpp -o build/size_sweep/lab05_v1_n512 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v3_n512.cpp -o build/size_sweep/lab05_v3_n512 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v1_n1024.cpp -o build/size_sweep/lab05_v1_n1024 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v3_n1024.cpp -o build/size_sweep/lab05_v3_n1024 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v1_n2048.cpp -o build/size_sweep/lab05_v1_n2048 -W -Wall -pedantic -pipe -O3
+$ g++ src/size_sweep/lab05_v3_n2048.cpp -o build/size_sweep/lab05_v3_n2048 -W -Wall -pedantic -pipe -O3
+$ g++ src/omp_team_check.cpp -o build/omp_team_check -W -Wall -pedantic -pipe -O3 -fopenmp
+
+All targets compiled cleanly.

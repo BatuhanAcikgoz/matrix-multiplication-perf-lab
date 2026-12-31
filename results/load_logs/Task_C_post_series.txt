@@ -1,0 +1,52 @@
+=== Task_C post snapshot at 2026-12-29T23:10:05+01:00 ===
+--- loadavg ---
+3.12 3.72 3.33 4/3269 628496
+
+--- meminfo_key ---
+MemTotal:       32106884 kB
+MemFree:         2926888 kB
+MemAvailable:   10319992 kB
+Buffers:         1107944 kB
+Cached:          4303720 kB
+SwapTotal:      16777208 kB
+SwapFree:       16696920 kB
+
+--- swapon ---
+NAME           TYPE      SIZE  USED PRIO
+/dev/zram0     partition   8G 78,4M  100
+/dev/nvme0n1p5 partition   8G    0B   10
+
+--- cpufreq_cpu0 ---
+scaling_driver: amd-pstate-epp
+scaling_governor: powersave
+energy_performance_preference: power
+scaling_cur_freq: 2497762
+boost: 0
+
+--- top_batch ---
+top - 23:10:06 up  9:28,  1 user,  load average: 3,12, 3,72, 3,33
+Tasks: 538 total, 2 running, 533 sleep, 0 d-sleep, 0 stopped, 3 zombie
+%Cpu(s):  2,2 us,  0,8 sy,  0,0 ni, 96,6 id,  0,0 wa,  0,3 hi,  0,0 si,  0,0 st 
+MiB Mem :  31354,4 total,  21272,5 used,  10081,8 avail,   6435,8 buff/cache    
+MiB Swap:  16384,0 total,     78,4 used,  16305,6 free.    2862,0 free Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   8969 batuhan+  20   0 1448,4g 603680 117296 S  19,1   1,9 140:22.48 electron
+   3843 batuhan+   8 -12 4503712 793684 190128 S   4,8   2,5  58:19.84 gnome-s+
+  22336 batuhan+  20   0   52,6g  70092  58188 S   4,8   0,2   3:39.67 youtube+
+ 598115 batuhan+  12  -8   53,1g 264164 211456 S   4,8   0,8   2:15.93 antigra+
+ 628506 batuhan+  16  -4   14472  10432   8220 R   4,8   0,0   0:00.01 top
+      1 root      20   0   34340  21504  12676 S   0,0   0,1   1:21.72 systemd
+      2 root      20   0       0      0      0 S   0,0   0,0   0:00.11 kthreadd
+      3 root      20   0       0      0      0 S   0,0   0,0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      7 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      8 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      9 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+     12 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+     15 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+     16 root      20   0       0      0      0 S   0,0   0,0   0:00.13 ksoftir+
+     17 root      -2   0       0      0      0 I   0,0   0,0   0:59.28 rcu_pre+
+

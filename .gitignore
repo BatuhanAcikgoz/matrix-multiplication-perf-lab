@@ -1,0 +1,28 @@
+# Build outputs
+build/
+*.o
+*.out
+
+# Raw per-trial stdout logs (summary CSVs are tracked)
+results/raw_outputs/
+
+# LaTeX build intermediates
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+presentation/*.aux
+presentation/*.log
+presentation/*.out
+presentation/*.toc
+presentation/*.nav
+presentation/*.snm
+presentation/*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Editor / OS
+.DS_Store
+*.swp
+__pycache__/

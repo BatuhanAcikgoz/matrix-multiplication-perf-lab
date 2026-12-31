@@ -1,0 +1,8 @@
+RANGE                                 SIZE  STATE REMOVABLE  BLOCK
+0x0000000000000000-0x000000005fffffff 1,5G online       yes   0-11
+0x0000000100000000-0x000000087fffffff  30G online       yes 32-271
+
+Memory block size:                128M
+Total online memory:             31,5G
+Total offline memory:               0B
+Memmap on memory parameter:         no

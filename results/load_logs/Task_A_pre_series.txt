@@ -1,0 +1,52 @@
+=== Task_A pre snapshot at 2026-12-29T22:55:30+01:00 ===
+--- loadavg ---
+2.92 2.54 2.77 12/3279 617212
+
+--- meminfo_key ---
+MemTotal:       32106884 kB
+MemFree:         2661360 kB
+MemAvailable:   10320288 kB
+Buffers:         1187528 kB
+Cached:          4644804 kB
+SwapTotal:      16777208 kB
+SwapFree:       16698964 kB
+
+--- swapon ---
+NAME           TYPE      SIZE  USED PRIO
+/dev/zram0     partition   8G 76,4M  100
+/dev/nvme0n1p5 partition   8G    0B   10
+
+--- cpufreq_cpu0 ---
+scaling_driver: amd-pstate-epp
+scaling_governor: powersave
+energy_performance_preference: power
+scaling_cur_freq: 2395059
+boost: 0
+
+--- top_batch ---
+top - 22:55:31 up  9:14,  1 user,  load average: 2,92, 2,54, 2,77
+Tasks: 548 total, 4 running, 541 sleep, 0 d-sleep, 0 stopped, 3 zombie
+%Cpu(s): 13,7 us,  2,2 sy,  0,0 ni, 83,5 id,  0,0 wa,  0,3 hi,  0,3 si,  0,0 st 
+MiB Mem :  31354,4 total,  21277,2 used,  10077,2 avail,   6880,3 buff/cache    
+MiB Swap:  16384,0 total,     76,4 used,  16307,6 free.    2597,5 free Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   8969 batuhan+  20   0 1448,4g 710436 172012 R  87,9   2,2 138:19.10 electron
+   3843 batuhan+   8 -12 4392408 773804 171300 S  32,4   2,4  56:17.34 gnome-s+
+  22273 batuhan+  12  -8 1450,3g 843052 188040 S  32,4   2,6 126:28.58 youtube+
+   8954 batuhan+  12  -8   53,1g 179272 110364 S  27,8   0,6  30:07.78 electron
+ 598237 batuhan+  20   0 1448,3g 352888 115384 S  23,1   1,1   2:06.00 antigra+
+ 473202 batuhan+  16  -4 2157724 434956 201592 S  18,5   1,4  10:50.40 mission+
+   9838 batuhan+  16  -4   13,8g   1,3g 626196 S  13,9   4,3  57:51.59 firefox
+   8838 batuhan+  12  -8 1448,5g 197572 120052 R   4,6   0,6  11:19.04 electron
+  28497 batuhan+  16  -4 3582156 566116 159616 S   4,6   1,8   9:08.26 Isolate+
+ 598115 batuhan+  12  -8   53,1g 261828 211344 S   4,6   0,8   0:49.79 antigra+
+ 598150 batuhan+  12  -8 2921380 377624 139880 S   4,6   1,2   0:12.10 languag+
+ 598794 batuhan+  19  -1 1180,0g 551312 163308 S   4,6   1,7   0:39.75 whatsap+
+ 617222 batuhan+  12  -8   14472  10464   8244 R   4,6   0,0   0:00.02 top
+      1 root      20   0   34340  21504  12676 S   0,0   0,1   1:20.64 systemd
+      2 root      20   0       0      0      0 S   0,0   0,0   0:00.11 kthreadd
+      3 root      20   0       0      0      0 S   0,0   0,0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0,0   0,0   0:00.00 kworker+
+

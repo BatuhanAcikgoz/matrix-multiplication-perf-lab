@@ -1,0 +1,6 @@
+OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE omp_get_dynamic()=0 omp_get_max_threads()=1 actual_team_size=1
+OMP_NUM_THREADS=2 OMP_DYNAMIC=FALSE omp_get_dynamic()=0 omp_get_max_threads()=2 actual_team_size=2
+OMP_NUM_THREADS=4 OMP_DYNAMIC=FALSE omp_get_dynamic()=0 omp_get_max_threads()=4 actual_team_size=4
+OMP_NUM_THREADS=8 OMP_DYNAMIC=FALSE omp_get_dynamic()=0 omp_get_max_threads()=8 actual_team_size=8
+OMP_NUM_THREADS=16 OMP_DYNAMIC=FALSE omp_get_dynamic()=0 omp_get_max_threads()=16 actual_team_size=16
+OMP_NUM_THREADS=32 OMP_DYNAMIC=FALSE omp_get_dynamic()=0 omp_get_max_threads()=32 actual_team_size=32
